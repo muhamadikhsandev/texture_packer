@@ -8,14 +8,14 @@ export function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined') return;
     const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = e => {
+    req.onupgradeneeded = (e: IDBVersionChangeEvent) => {
       const d = (e.target as IDBOpenDBRequest).result;
       if (!d.objectStoreNames.contains(IDB_STORE)) {
         d.createObjectStore(IDB_STORE);
       }
     };
-    req.onsuccess = e => {
-      db = e.target.result;
+    req.onsuccess = (e: Event) => {
+      db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
       resolve(db);
     };
     req.onerror = () => reject(req.error);
