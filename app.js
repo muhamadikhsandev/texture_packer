@@ -185,58 +185,80 @@
         }
     }
 
-    // Process Single Sprite Sheet
+    // Process Single Sprite Sheet (Instant via ObjectURL)
     function processSingleSheet(file) {
-        const reader = new FileReader();
-        reader.onload = function (event) {
-            const img = new Image();
-            img.onload = function () {
-                originalImage = img;
-                rawMultiImages = [];
-                processedMultiImages = [];
-                
-                el.canvas.width = img.width;
-                el.canvas.height = img.height;
-                
-                ctx.drawImage(img, 0, 0);
-                const imgData = ctx.getImageData(0, 0, el.canvas.width, el.canvas.height);
-                
-                rawBounds = detectSpriteBounds(imgData);
-                recalculateSlices(true);
-            };
-            img.src = event.target.result;
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function () {
+            URL.revokeObjectURL(objectUrl);
+            originalImage = img;
+            rawMultiImages = [];
+            processedMultiImages = [];
+            
+            el.canvas.width = img.width;
+            el.canvas.height = img.height;
+            
+            ctx.drawImage(img, 0, 0);
+            const imgData = ctx.getImageData(0, 0, el.canvas.width, el.canvas.height);
+            
+            rawBounds = detectSpriteBounds(imgData);
+            recalculateSlices(true);
         };
-        reader.readAsDataURL(file);
+        img.src = objectUrl;
     }
 
-    // Auto Crop Alpha Trim for Multi Images
+    // Ultra-Fast Auto Crop Alpha Trim for Multi Images using Uint32Array
     function getCroppedCanvas(img) {
         const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = img.width;
-        tempCanvas.height = img.height;
+        const w = img.width;
+        const h = img.height;
+        tempCanvas.width = w;
+        tempCanvas.height = h;
         const tempCtx = tempCanvas.getContext('2d');
         tempCtx.drawImage(img, 0, 0);
 
-        const imgData = tempCtx.getImageData(0, 0, img.width, img.height);
-        const data = imgData.data;
-        let minX = img.width, minY = img.height, maxX = 0, maxY = 0;
-        let hasContent = false;
+        const imgData = tempCtx.getImageData(0, 0, w, h);
+        const data32 = new Uint32Array(imgData.data.buffer);
 
-        for (let y = 0; y < img.height; y++) {
-            for (let x = 0; x < img.width; x++) {
-                const alpha = data[(y * img.width + x) * 4 + 3];
-                if (alpha > 10) {
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                    hasContent = true;
+        let minY = -1, maxY = -1, minX = w, maxX = -1;
+
+        // Top bound (minY)
+        for (let y = 0; y < h; y++) {
+            const rowOffset = y * w;
+            for (let x = 0; x < w; x++) {
+                if ((data32[rowOffset + x] >>> 24) > 10) {
+                    minY = y;
+                    break;
                 }
             }
+            if (minY !== -1) break;
         }
 
-        if (!hasContent) {
-            return { canvas: tempCanvas, w: img.width, h: img.height };
+        if (minY === -1) {
+            return { canvas: tempCanvas, w: w, h: h };
+        }
+
+        // Bottom bound (maxY)
+        for (let y = h - 1; y >= minY; y--) {
+            const rowOffset = y * w;
+            for (let x = 0; x < w; x++) {
+                if ((data32[rowOffset + x] >>> 24) > 10) {
+                    maxY = y;
+                    break;
+                }
+            }
+            if (maxY !== -1) break;
+        }
+
+        // Left & Right bounds (minX, maxX)
+        for (let y = minY; y <= maxY; y++) {
+            const rowOffset = y * w;
+            for (let x = 0; x < w; x++) {
+                if ((data32[rowOffset + x] >>> 24) > 10) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                }
+            }
         }
 
         const cropW = (maxX - minX) + 1;
@@ -251,33 +273,31 @@
         return { canvas: cropCanvas, w: cropW, h: cropH };
     }
 
-    // Process Multi Images Grid
+    // Process Multi Images Grid (Instant via ObjectURL)
     function processMultiImages(files) {
         originalImage = null;
         let loadedCount = 0;
         const startId = rawMultiImages.length;
 
         files.forEach((file, index) => {
-            const reader = new FileReader();
-            reader.onload = function (event) {
-                const img = new Image();
-                img.onload = function () {
-                    rawMultiImages.push({
-                        id: startId + index + 1,
-                        rawImg: img,
-                        fileName: file.name.replace(/\.[^/.]+$/, ""),
-                        rawW: img.width,
-                        rawH: img.height
-                    });
-                    loadedCount++;
-                    if (loadedCount === files.length) {
-                        rawMultiImages.sort((a, b) => a.id - b.id);
-                        reprocessMultiImages();
-                    }
-                };
-                img.src = event.target.result;
+            const objectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = function () {
+                URL.revokeObjectURL(objectUrl);
+                rawMultiImages.push({
+                    id: startId + index + 1,
+                    rawImg: img,
+                    fileName: file.name.replace(/\.[^/.]+$/, ""),
+                    rawW: img.width,
+                    rawH: img.height
+                });
+                loadedCount++;
+                if (loadedCount === files.length) {
+                    rawMultiImages.sort((a, b) => a.id - b.id);
+                    reprocessMultiImages();
+                }
             };
-            reader.readAsDataURL(file);
+            img.src = objectUrl;
         });
     }
 
@@ -562,9 +582,10 @@
         });
     }
 
-    // Render Sprite List in Sidebar
+    // Render Sprite List in Sidebar (Batch DOM rendering via DocumentFragment)
     function renderSpriteList() {
         el.spriteListContainer.innerHTML = '';
+        const fragment = document.createDocumentFragment();
 
         const sortedDisplay = [...processedSlices].sort((a, b) => {
             if (a.customOrder === null && b.customOrder === null) return a.originalId - b.originalId;
@@ -615,8 +636,10 @@
             item.appendChild(orderDiv);
             item.appendChild(idSpan);
             item.appendChild(nameBox);
-            el.spriteListContainer.appendChild(item);
+            fragment.appendChild(item);
         });
+
+        el.spriteListContainer.appendChild(fragment);
     }
 
     // Render Canvas Visual Bounding Boxes & Badges
