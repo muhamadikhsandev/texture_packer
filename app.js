@@ -735,7 +735,7 @@
         clickOrderSequence = [];
         processedSlices.forEach(box => {
             box.customOrder = null;
-            box.customName = "";
+            box.customName = box.sourceName || "";
         });
         renderSpriteList();
         renderCanvasPreview();
@@ -743,13 +743,15 @@
 
     function applyGlobalNameChange() {
         if (processedSlices.length === 0) return;
-        const baseName = el.baseNameInput.value.trim() || 'sprite';
 
+        // Preserve uploaded file names (sourceName); do not overwrite them when prefix changes
         processedSlices.forEach(box => {
-            if (box.customOrder !== null) {
+            if (!box.sourceName && box.customOrder !== null) {
+                const baseName = el.baseNameInput.value.trim() || 'sprite';
                 box.customName = `${baseName}_${box.customOrder}`;
             }
         });
+
         renderSpriteList();
         renderCanvasPreview();
     }
