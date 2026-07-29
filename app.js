@@ -188,6 +188,13 @@
     // Process Single Sprite Sheet (Instant via ObjectURL)
     function processSingleSheet(file) {
         const objectUrl = URL.createObjectURL(file);
+        const fileNameWithoutExt = file.name ? file.name.replace(/\.[^/.]+$/, "") : "sprite";
+
+        // Set baseNameInput to original file name
+        if (fileNameWithoutExt) {
+            el.baseNameInput.value = fileNameWithoutExt;
+        }
+
         const img = new Image();
         img.onload = function () {
             URL.revokeObjectURL(objectUrl);
@@ -202,6 +209,10 @@
             const imgData = ctx.getImageData(0, 0, el.canvas.width, el.canvas.height);
             
             rawBounds = detectSpriteBounds(imgData);
+            rawBounds.forEach((box, idx) => {
+                box.sourceName = `${fileNameWithoutExt}_${idx + 1}`;
+            });
+
             recalculateSlices(true);
         };
         img.src = objectUrl;
@@ -383,9 +394,10 @@
 
         if (currentUploadMode === 'multi') {
             processedSlices = rawBounds.map((box, idx) => {
-                const existingName = processedSlices[idx] && processedSlices[idx].customName
+                const defaultName = box.sourceName || `${baseName}_${idx + 1}`;
+                const existingName = (processedSlices[idx] && processedSlices[idx].customName)
                     ? processedSlices[idx].customName
-                    : `${baseName}_${idx + 1}`;
+                    : defaultName;
                 return {
                     ...box,
                     originalId: idx + 1,
@@ -395,7 +407,10 @@
             });
         } else if (currentSliceMode === 'tight') {
             processedSlices = rawBounds.map((box, idx) => {
-                const existingName = (!isNewSheet && processedSlices[idx]) ? processedSlices[idx].customName : "";
+                const defaultName = box.sourceName || `${baseName}_${idx + 1}`;
+                const existingName = (!isNewSheet && processedSlices[idx] && processedSlices[idx].customName)
+                    ? processedSlices[idx].customName
+                    : defaultName;
                 const existingOrder = (!isNewSheet && processedSlices[idx]) ? processedSlices[idx].customOrder : null;
                 return { ...box, originalId: idx + 1, customName: existingName, customOrder: existingOrder };
             });
@@ -407,7 +422,10 @@
             });
 
             processedSlices = rawBounds.map((box, idx) => {
-                const existingName = (!isNewSheet && processedSlices[idx]) ? processedSlices[idx].customName : "";
+                const defaultName = box.sourceName || `${baseName}_${idx + 1}`;
+                const existingName = (!isNewSheet && processedSlices[idx] && processedSlices[idx].customName)
+                    ? processedSlices[idx].customName
+                    : defaultName;
                 const existingOrder = (!isNewSheet && processedSlices[idx]) ? processedSlices[idx].customOrder : null;
 
                 const centerX = box.x + (box.w / 2);
