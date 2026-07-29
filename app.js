@@ -427,40 +427,83 @@
         renderCanvasPreview();
     }
 
-    // BFS Connected Component Detection for Autocrop
+    // High-Performance BFS Connected Component Detection for Autocrop
     function detectSpriteBounds(imgData) {
         const width = imgData.width;
         const height = imgData.height;
         const data = imgData.data;
-        const visited = new Uint8Array(width * height);
+        const totalPixels = width * height;
+        const visited = new Uint8Array(totalPixels);
         const detectedBounds = [];
 
-        function isSolid(x, y) {
-            if (x < 0 || x >= width || y < 0 || y >= height) return false;
-            return data[(y * width + x) * 4 + 3] > 10;
-        }
+        // Pre-allocate flat TypedArray queues to eliminate GC pressure and achieve O(1) ops
+        const qX = new Int32Array(totalPixels);
+        const qY = new Int32Array(totalPixels);
 
         for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
                 const idx = y * width + x;
-                if (isSolid(x, y) && !visited[idx]) {
+                // Check non-transparent pixel (alpha > 10)
+                if (data[idx * 4 + 3] > 10 && !visited[idx]) {
                     let minX = x, maxX = x, minY = y, maxY = y;
-                    const queue = [[x, y]];
+                    
+                    let head = 0;
+                    let tail = 0;
+                    
+                    qX[tail] = x;
+                    qY[tail] = y;
+                    tail++;
                     visited[idx] = 1;
 
-                    while (queue.length > 0) {
-                        const [cx, cy] = queue.shift();
-                        if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
-                        if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+                    while (head < tail) {
+                        const cx = qX[head];
+                        const cy = qY[head];
+                        head++;
 
-                        const neighbors = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
-                        for (const [nx, ny] of neighbors) {
-                            if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
-                                const nIdx = ny * width + nx;
-                                if (isSolid(nx, ny) && !visited[nIdx]) {
-                                    visited[nIdx] = 1;
-                                    queue.push([nx, ny]);
-                                }
+                        if (cx < minX) minX = cx;
+                        if (cx > maxX) maxX = cx;
+                        if (cy < minY) minY = cy;
+                        if (cy > maxY) maxY = cy;
+
+                        // Check 4 adjacent directions without object/array allocation
+                        // Right
+                        if (cx + 1 < width) {
+                            const nIdx = cy * width + (cx + 1);
+                            if (data[nIdx * 4 + 3] > 10 && !visited[nIdx]) {
+                                visited[nIdx] = 1;
+                                qX[tail] = cx + 1;
+                                qY[tail] = cy;
+                                tail++;
+                            }
+                        }
+                        // Left
+                        if (cx - 1 >= 0) {
+                            const nIdx = cy * width + (cx - 1);
+                            if (data[nIdx * 4 + 3] > 10 && !visited[nIdx]) {
+                                visited[nIdx] = 1;
+                                qX[tail] = cx - 1;
+                                qY[tail] = cy;
+                                tail++;
+                            }
+                        }
+                        // Down
+                        if (cy + 1 < height) {
+                            const nIdx = (cy + 1) * width + cx;
+                            if (data[nIdx * 4 + 3] > 10 && !visited[nIdx]) {
+                                visited[nIdx] = 1;
+                                qX[tail] = cx;
+                                qY[tail] = cy + 1;
+                                tail++;
+                            }
+                        }
+                        // Up
+                        if (cy - 1 >= 0) {
+                            const nIdx = (cy - 1) * width + cx;
+                            if (data[nIdx * 4 + 3] > 10 && !visited[nIdx]) {
+                                visited[nIdx] = 1;
+                                qX[tail] = cx;
+                                qY[tail] = cy - 1;
+                                tail++;
                             }
                         }
                     }
