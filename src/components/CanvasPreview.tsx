@@ -13,6 +13,7 @@ interface CanvasPreviewProps {
   canvasHeight: number;
   onCanvasClick: (clickX: number, clickY: number) => void;
   hasImage: boolean;
+  activeTab?: 'settings' | 'canvas' | 'list';
 }
 
 export default function CanvasPreview({
@@ -25,6 +26,7 @@ export default function CanvasPreview({
   canvasHeight,
   onCanvasClick,
   hasImage,
+  activeTab = 'settings',
 }: CanvasPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -79,7 +81,7 @@ export default function CanvasPreview({
   };
 
   return (
-    <section className="bg-slate-900/75 border border-white/[.08] rounded-2xl flex flex-col relative overflow-hidden min-h-[550px] shadow-[0_8px_24px_rgba(0,0,0,0.3)]">
+    <section className={`bg-slate-900/75 border border-white/[.08] rounded-2xl flex flex-col relative overflow-hidden min-h-[550px] shadow-[0_8px_24px_rgba(0,0,0,0.3)] ${activeTab !== 'canvas' ? 'max-lg:hidden' : ''}`}>
       <div className="checker-bg flex-1 flex items-center justify-center p-6 relative min-h-[500px]">
         {hasImage && (
           <div className="absolute top-4 left-4 z-20 flex items-center gap-3 bg-[#060911]/85 backdrop-blur-sm border border-white/[.08] px-3 py-1.5 rounded-xl text-[11px] pointer-events-none">

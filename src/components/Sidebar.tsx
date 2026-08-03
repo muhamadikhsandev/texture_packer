@@ -19,6 +19,7 @@ interface SidebarProps {
   onOpenEditModal: (slice: SpriteSlice) => void;
   onDeleteSlice: (id: number) => void;
   hasImage: boolean;
+  activeTab?: 'settings' | 'canvas' | 'list';
 }
 
 export default function Sidebar({
@@ -31,6 +32,7 @@ export default function Sidebar({
   onApplyNamingTemplate,
   onOpenEditModal, onDeleteSlice,
   hasImage,
+  activeTab = 'settings',
 }: SidebarProps) {
   const [dragActive, setDragActive] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,9 +67,9 @@ export default function Sidebar({
     }`;
 
   return (
-    <aside className="flex flex-col gap-4">
+    <aside className={`flex flex-col gap-4 ${activeTab === 'canvas' ? 'max-lg:hidden' : 'flex'}`}>
       {/* Card 1: Upload */}
-      <section className={cardCls}>
+      <section className={`${cardCls} ${activeTab !== 'settings' ? 'max-lg:hidden' : ''}`}>
         <div className="flex items-center gap-2">
           <StepBadge n={1} />
           <h2 className="text-xs font-bold uppercase tracking-widest text-slate-50">Pengaturan Upload</h2>
@@ -119,7 +121,7 @@ export default function Sidebar({
       </section>
 
       {/* Card 2: Naming */}
-      <section className={cardCls}>
+      <section className={`${cardCls} ${activeTab !== 'settings' ? 'max-lg:hidden' : ''}`}>
         <div className="flex items-center gap-2">
           <StepBadge n={2} />
           <h2 className="text-xs font-bold uppercase tracking-widest text-slate-50">Penamaan &amp; Module Lua</h2>
@@ -152,7 +154,7 @@ export default function Sidebar({
 
       {/* Card 3: Sprite List */}
       {hasImage && (
-        <section className={`${cardCls} flex-1`}>
+        <section className={`${cardCls} flex-1 ${activeTab !== 'list' ? 'max-lg:hidden' : ''}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <StepBadge n={3} />

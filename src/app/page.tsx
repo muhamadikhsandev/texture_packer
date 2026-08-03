@@ -39,6 +39,7 @@ export default function Home() {
   const [luaFileHandle, setLuaFileHandle] = useState<FileSystemFileHandle | null>(null);
   const [editingSlice,  setEditingSlice]  = useState<SpriteSlice | null>(null);
   const [toasts,        setToasts]        = useState<ToastItem[]>([]);
+  const [activeTab,     setActiveTab]     = useState<'settings' | 'canvas' | 'list'>('settings');
 
   // Track if DB is ready
   const dbReady = useRef(false);
@@ -258,6 +259,7 @@ export default function Home() {
 
       setRawBounds(bounds);
       const next = recalculateSlices(true, bounds, [], 'single', sliceMode, fName, img.width, img.height);
+      setActiveTab('canvas');
       triggerAutoSave({ mode: 'single', sMode: sliceMode, bName: fName, bounds, slices: next, w: img.width, h: img.height });
     };
     img.src = url;
@@ -341,6 +343,7 @@ export default function Home() {
     setRawBounds(bounds);
     setHasImage(true);
     const next = recalculateSlices(false, bounds, [], 'multi', sMode, baseName, cW, cH);
+    setActiveTab('canvas');
     triggerAutoSave({ mode: 'multi', sMode, bounds, slices: next, w: cW, h: cH, multiImgs: rawImgs });
   };
 
@@ -371,6 +374,7 @@ export default function Home() {
     setHasImage(false);
     setCanvasWidth(0);
     setCanvasHeight(0);
+    setActiveTab('settings');
     idbClear();
   };
 
@@ -520,9 +524,45 @@ export default function Home() {
         </div>
       </header>
 
+      {/* ── Mobile Tab Navigation ── */}
+      <div className="lg:hidden flex border-b border-white/[.06] bg-[#090d16]/95 backdrop-blur-md sticky top-[108px] md:top-[61px] z-40 p-2 gap-2 max-w-[1600px] mx-auto w-full px-4">
+        <button
+          onClick={() => setActiveTab('settings')}
+          className={`flex-grow sm:flex-initial px-4 py-2 text-center text-xs font-bold rounded-xl border transition-all ${
+            activeTab === 'settings'
+              ? 'bg-cyan-500 text-[#041018] border-cyan-500 shadow-[0_2px_8px_rgba(6,182,212,0.3)]'
+              : 'bg-[#060911]/50 text-slate-400 border-slate-800 hover:text-slate-200'
+          }`}
+        >
+          Pengaturan
+        </button>
+        <button
+          onClick={() => setActiveTab('canvas')}
+          className={`flex-grow sm:flex-initial px-4 py-2 text-center text-xs font-bold rounded-xl border transition-all ${
+            activeTab === 'canvas'
+              ? 'bg-cyan-500 text-[#041018] border-cyan-500 shadow-[0_2px_8px_rgba(6,182,212,0.3)]'
+              : 'bg-[#060911]/50 text-slate-400 border-slate-800 hover:text-slate-200'
+          }`}
+        >
+          Canvas {canvasWidth > 0 ? `(${canvasWidth}x${canvasHeight})` : ''}
+        </button>
+        {hasImage && (
+          <button
+            onClick={() => setActiveTab('list')}
+            className={`flex-grow sm:flex-initial px-4 py-2 text-center text-xs font-bold rounded-xl border transition-all ${
+              activeTab === 'list'
+                ? 'bg-cyan-500 text-[#041018] border-cyan-500 shadow-[0_2px_8px_rgba(6,182,212,0.3)]'
+                : 'bg-[#060911]/50 text-slate-400 border-slate-800 hover:text-slate-200'
+            }`}
+          >
+            Frame List ({processedSlices.length})
+          </button>
+        )}
+      </div>
+
       {/* ── Main ── */}
       <main
-        className="max-w-[1600px] mx-auto w-full p-5 flex-1 grid gap-5 items-start"
+        className="max-w-[1600px] mx-auto w-full p-5 flex-1 flex flex-col lg:grid gap-5 items-start"
         style={{ gridTemplateColumns: '360px 1fr' }}
       >
         <Sidebar
@@ -555,6 +595,7 @@ export default function Home() {
           onOpenEditModal={box => setEditingSlice(box)}
           onDeleteSlice={handleDeleteSlice}
           hasImage={hasImage}
+          activeTab={activeTab}
         />
 
         <CanvasPreview
@@ -567,6 +608,7 @@ export default function Home() {
           canvasHeight={canvasHeight}
           onCanvasClick={handleCanvasClick}
           hasImage={hasImage}
+          activeTab={activeTab}
         />
       </main>
 
